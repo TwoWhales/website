@@ -38,13 +38,14 @@ export const ShopCheckout: React.FC<{ option: BuyOption; onClose: () => void }> 
   const addressRef = useRef<HTMLDivElement>(null);
   const paymentRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<StripeCheckoutLoadActionsSuccess | null>(null);
-  const lastAddressRef = useRef('');
+  const formAddressRef = useRef(''); // what the address form holds right now, '' while incomplete
   const timerRef = useRef<number | undefined>(undefined);
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [session, setSession] = useState<StripeCheckoutSession | null>(null);
   const [email, setEmail] = useState('');
   const [addressError, setAddressError] = useState(false);
+  const [addressSaved, setAddressSaved] = useState(false); // the form matches the address on the order
   const [payError, setPayError] = useState('');
 
   useEffect(() => {
@@ -84,10 +85,14 @@ export const ShopCheckout: React.FC<{ option: BuyOption; onClose: () => void }> 
         // When the address is complete, ask the Worker to save it and set the shipping price.
         addressEl.on('change', (ev) => {
           window.clearTimeout(timerRef.current);
-          if (!ev.complete) return;
           const value = { name: ev.value.name, address: ev.value.address };
-          const key = JSON.stringify(value);
-          if (key === lastAddressRef.current) return;
+          const key = ev.complete ? JSON.stringify(value) : '';
+          if (key && key === formAddressRef.current) return;
+          // No paying until the new address is saved, or the order would ship to the old one.
+          formAddressRef.current = key;
+          setAddressSaved(false);
+          setAddressError(false);
+          if (!key) return;
           timerRef.current = window.setTimeout(() => updateShipping(value, key), 500);
         });
 
@@ -116,7 +121,6 @@ export const ShopCheckout: React.FC<{ option: BuyOption; onClose: () => void }> 
   const updateShipping = async (value: unknown, key: string) => {
     const actions = actionsRef.current;
     if (!actions) return;
-    lastAddressRef.current = key;
     setAddressError(false);
     const result = await actions.runServerUpdate(async () => {
       const res = await fetch(`${CHECKOUT_API}/calculate-shipping-options`, {
@@ -128,12 +132,10 @@ export const ShopCheckout: React.FC<{ option: BuyOption; onClose: () => void }> 
       if (body.type === 'error') throw new Error(body.message);
       return body;
     }).catch(() => ({ type: 'error' as const }));
-    if (result.type === 'error') {
-      lastAddressRef.current = '';
-      setAddressError(true);
-    } else {
-      setSession(result.session);
-    }
+    if (result.type !== 'error') setSession(result.session);
+    if (formAddressRef.current !== key) return; // the address changed again meanwhile
+    if (result.type === 'error') setAddressError(true);
+    else setAddressSaved(true);
   };
 
   const pay = async () => {
@@ -150,7 +152,7 @@ export const ShopCheckout: React.FC<{ option: BuyOption; onClose: () => void }> 
     }
   };
 
-  const hasShipping = !!session?.shipping;
+  const hasShipping = !!session?.shipping && addressSaved;
   const canPay = phase === 'ready' && hasShipping && /\S+@\S+\.\S+/.test(email.trim());
 
   if (phase === 'done') {

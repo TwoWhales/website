@@ -84,6 +84,15 @@ const ProductCard: React.FC<{ product: ShopProduct }> = ({ product }) => {
       </h2>
       <p className="text-zinc-400 text-sm md:text-base leading-relaxed tracking-widest">
         {product.description}
+        {product.credit && (
+          <>
+            <br />
+            {product.credit.text}{' '}
+            <a href={product.credit.url} target="_blank" rel="noopener noreferrer" className="text-zinc-300 underline hover:text-white break-words">
+              {product.credit.linkText}
+            </a>
+          </>
+        )}
       </p>
       <div className="mt-2 flex flex-col gap-3">
         {buying ? (
@@ -122,7 +131,7 @@ const ShopPage: React.FC = () => {
       <main className="flex-grow flex flex-col items-center px-4 pb-12 pt-0 max-w-2xl mx-auto w-full">
         <div className="mb-8 text-center max-w-lg">
           <h1 className="text-2xl md:text-3xl font-bold tracking-widest mb-3">{SHOP_TEXT.heading}</h1>
-          <p className="text-zinc-400 text-sm md:text-base leading-relaxed tracking-widest">{SHOP_TEXT.intro}</p>
+          {SHOP_TEXT.intro && <p className="text-zinc-400 text-sm md:text-base leading-relaxed tracking-widest">{SHOP_TEXT.intro}</p>}
         </div>
 
         {returnedPaid && (
@@ -146,7 +155,7 @@ const ShopPage: React.FC = () => {
               <li key={i}>&gt; {line}</li>
             ))}
           </ul>
-          <p className="mt-4 text-zinc-500 text-sm tracking-widest">{SHOP_TEXT.contactLine}</p>
+          {SHOP_TEXT.contactLine && <p className="mt-4 text-zinc-500 text-sm tracking-widest">{SHOP_TEXT.contactLine}</p>}
         </div>
 
         <a

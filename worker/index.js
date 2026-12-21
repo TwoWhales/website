@@ -32,6 +32,18 @@ const SHIPPING = {
 };
 // US plus territories that USPS delivers at domestic prices.
 const DOMESTIC_COUNTRIES = ['US', 'PR', 'GU', 'VI', 'AS', 'MP'];
+// No EU or UK orders for now (customs duty, VAT registration, product safety rules).
+// These stay in the address form's country list so buyers there see the
+// "not accepting EU or UK orders" message instead of a missing country.
+const BLOCKED_COUNTRIES = [
+  // UK, plus the Isle of Man (same VAT area)
+  'GB', 'IM',
+  // EU members
+  'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE',
+  'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
+  // Places inside the EU customs area with their own country code
+  'AX', 'GF', 'GP', 'MC', 'MF', 'MQ', 'RE', 'YT',
+];
 
 const RETURN_URL = 'https://goblingrafix.com/shop/?session_id={CHECKOUT_SESSION_ID}';
 const SESSION_TAG = 'goblingrafix-shop';
@@ -95,6 +107,9 @@ export default {
         const country = String(address.country || '').toUpperCase();
         if (!details?.name || !address.line1 || !SHIP_COUNTRIES.includes(country)) {
           return json({ type: 'error', message: 'bad_address' });
+        }
+        if (BLOCKED_COUNTRIES.includes(country)) {
+          return json({ type: 'error', message: 'country_not_served' });
         }
         const rate = DOMESTIC_COUNTRIES.includes(country) ? SHIPPING.domestic : SHIPPING.international;
 
