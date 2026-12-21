@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GOBLIN GRAFIX // SHOP</title>
+    <!-- Favicon setup: Ensure your file is named 'favicon.png' and in the root folder -->
+    <link rel="icon" type="image/png" href="../favicon.png" />
+    <link rel="apple-touch-icon" href="../favicon.png" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      /* Enforce Courier New globally for that raw, barebones look */
+      body {
+        font-family: 'Courier New', Courier, monospace;
+        background-color: #000000;
+        /* Subtly animated black and dark blue background */
+        background: radial-gradient(circle at center, #050515 0%, #000000 80%);
+        color: #ffffff;
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+
+      .noise-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        pointer-events: none;
+        z-index: -1;
+        opacity: 0.07;
+        /* Static noise tile (public/noise.png) */
+        background-image: url('../noise.png');
+        image-rendering: pixelated;
+      }
+
+      /* Custom utility for the 'barebones' button feel */
+      .retro-border {
+        border: 2px solid #333;
+        transition: all 0.2s ease;
+      }
+      .retro-border:hover {
+        border-color: #fff;
+        background-color: #111;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="noise-overlay"></div>
+    <div id="root"></div>
+    <script type="module" src="../shop.tsx"></script>
+  </body>
+</html>

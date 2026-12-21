@@ -9,13 +9,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@react-three/drei": "^9.108.0",
+    "@react-three/fiber": "^8.16.8",
+    "@react-three/postprocessing": "^2.16.2",
+    "@stripe/stripe-js": "^10.5.1",
+    "postprocessing": "^6.36.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "three": "^0.168.0",
-    "@react-three/fiber": "^8.16.8",
-    "@react-three/drei": "^9.108.0",
-    "@react-three/postprocessing": "^2.16.2",
-    "postprocessing": "^6.36.0"
+    "three": "^0.168.0"
   },
   "devDependencies": {
     "@types/react": "^18.3.3",

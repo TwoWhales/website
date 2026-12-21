@@ -74,12 +74,12 @@ const App: React.FC = () => {
       {/* 1. THE FANCY MASTHEAD */}
       {/* Wrapped in ErrorBoundary and Suspense for safety */}
       <ErrorBoundary fallback={
-        <div className="h-[400px] w-full flex flex-col items-center justify-center border-b-2 border-zinc-800 text-zinc-500 font-bold">
-          <h1 className="text-4xl md:text-6xl text-white mb-4">GOBLIN GRAFIX</h1>
+        <div className="h-[170px] w-full flex flex-col items-center justify-center border-b-2 border-zinc-800 text-zinc-500 font-bold">
+          <h1 className="text-3xl md:text-5xl text-white mb-2">GOBLIN GRAFIX</h1>
           <p>[ 3D MODULE FAILED TO LOAD ]</p>
         </div>
       }>
-        <Suspense fallback={<div className="h-[400px] w-full flex items-center justify-center border-b-2 border-zinc-800 text-zinc-500">LOADING 3D ASSETS...</div>}>
+        <Suspense fallback={<div className="h-[170px] w-full flex items-center justify-center border-b-2 border-zinc-800 text-zinc-500">LOADING 3D ASSETS...</div>}>
           <Masthead3D />
         </Suspense>
       </ErrorBoundary>

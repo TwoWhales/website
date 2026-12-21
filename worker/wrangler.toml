@@ -1,0 +1,20 @@
+name = "goblingrafix-shop"
+main = "index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://goblingrafix.com,https://www.goblingrafix.com"
+
+# Secrets are set in the Cloudflare dashboard, never in this file:
+#   STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY
+
+# Stripe keys, kept in the account's Secrets Store.
+[[secrets_store_secrets]]
+binding = "STRIPE_SECRET_KEY"
+store_id = "c6c977682b164adbbf019d1cdf3b02f3"
+secret_name = "STRIPE_SECRET_KEY"
+
+[[secrets_store_secrets]]
+binding = "STRIPE_PUBLISHABLE_KEY"
+store_id = "c6c977682b164adbbf019d1cdf3b02f3"
+secret_name = "STRIPE_PUBLISHABLE_KEY"

@@ -7,12 +7,12 @@ import * as THREE from 'three';
 const FONT_URL = 'https://cdn.jsdelivr.net/npm/@fontsource/special-elite@5.0.8/files/special-elite-latin-400-normal.woff';
 const FONT_FAMILY = '"Special Elite", "Courier New", monospace';
 
-const LOGO_W = 1024;
-const LOGO_H = 512;
+const LOGO_W = 2048;
+const LOGO_H = 360;
 
-// Logo plane dimensions (2:1 aspect, matches the baked texture)
+// Logo plane dimensions (one-line logo, matches the baked texture's aspect)
 const PLANE_W = 7;
-const PLANE_H = 3.5;
+const PLANE_H = (PLANE_W * LOGO_H) / LOGO_W;
 
 // Number of stacked "depth" layers for the 3D extrusion effect
 const DEPTH_LAYERS = [-0.06, -0.12, -0.18, -0.24];
@@ -43,36 +43,20 @@ function bakeLogoTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, LOGO_W, LOGO_H);
 
-  const size = 150;
-  const lineHeight = 190;
-  const words = [
-    { text: 'GOBLIN', y: LOGO_H / 2 - lineHeight / 2 },
-    { text: 'GRAFIX', y: LOGO_H / 2 + lineHeight / 2 },
-  ];
+  const size = 240;
+  const words = [{ text: 'GOBLIN GRAFIX', y: LOGO_H / 2 }];
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `bold ${size}px ${FONT_FAMILY}`;
 
-  // Soft elliptical "goblin green" glow that fades out before the plane edges
-  // (elliptical so it isn't clipped at the top/bottom of the canvas)
-  ctx.save();
-  ctx.translate(LOGO_W / 2, LOGO_H / 2);
-  ctx.scale(1, LOGO_H / LOGO_W);
-  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, LOGO_W * 0.45);
-  glow.addColorStop(0, 'rgba(90, 255, 160, 0.32)');
-  glow.addColorStop(0.55, 'rgba(30, 140, 90, 0.16)');
-  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(-LOGO_W / 2, -LOGO_H / 2, LOGO_W, LOGO_H);
-  ctx.restore();
 
   // Neon glow pass around the front text
   ctx.shadowColor = 'rgba(80, 255, 150, 0.9)';
   ctx.shadowBlur = 45;
 
   // Front text with a subtle white->green gradient
-  const grad = ctx.createLinearGradient(0, words[0].y - size, 0, words[1].y + size);
+  const grad = ctx.createLinearGradient(0, words[0].y - size / 2, 0, words[0].y + size / 2);
   grad.addColorStop(0, '#ffffff');
   grad.addColorStop(0.5, '#eafff2');
   grad.addColorStop(1, '#a8ffce');
@@ -102,9 +86,11 @@ const ResponsiveCamera = () => {
 
   useFrame(() => {
     const aspect = size.width / size.height;
-    // Distance needed so the logo width (plus ~15% margin) fits in the viewport width
-    const fitZ = (PLANE_W * 1.15) / (2 * Math.tan((45 * Math.PI) / 360) * aspect);
-    const targetZ = Math.max(7, fitZ);
+    // Distance needed so the logo (plus margin) fits both the viewport width and height
+    const t = 2 * Math.tan((45 * Math.PI) / 360);
+    const fitW = (PLANE_W * 1.2) / (t * aspect);
+    const fitH = (PLANE_H * 1.6) / t;
+    const targetZ = Math.max(fitW, fitH);
     camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetZ, 0.08);
   });
 
@@ -251,7 +237,7 @@ export const Masthead3D: React.FC = () => {
   return (
     <div
       ref={containerRef}
-      className="w-full h-[300px] md:h-[450px] relative overflow-hidden bg-transparent cursor-pointer"
+      className="w-full max-w-3xl mx-auto h-[110px] md:h-[170px] relative overflow-hidden bg-transparent cursor-pointer"
       onClick={handlePermission}
       title="Move to tilt - tap for a pulse"
     >
