@@ -111,7 +111,7 @@ const ProductCard: React.FC<{ product: ShopProduct }> = ({ product }) => {
 };
 
 const ShopPage: React.FC = () => {
-  const returnedPaid = useReturnedPayment();
+  const returned = useReturnedPayment();
   return (
     <div className="min-h-screen text-white selection:bg-white selection:text-black flex flex-col bg-transparent">
       <ErrorBoundary
@@ -134,7 +134,8 @@ const ShopPage: React.FC = () => {
           {SHOP_TEXT.intro && <p className="text-zinc-400 text-sm md:text-base leading-relaxed tracking-widest">{SHOP_TEXT.intro}</p>}
         </div>
 
-        {returnedPaid && (
+        {returned === 'failed' && <p className="w-full max-w-lg mb-8 p-4 border-2 border-red-400 text-red-400 tracking-widest text-sm">{SHOP_TEXT.checkoutErrorLabel}</p>}
+        {returned === 'paid' && (
           <div className="w-full max-w-lg mb-8 p-4 border-2 border-white flex flex-col gap-3">
             <h2 className="text-lg md:text-xl font-bold tracking-widest">{SHOP_TEXT.thanksHeading}</h2>
             <p className="text-zinc-400 text-sm md:text-base leading-relaxed tracking-widest">{SHOP_TEXT.thanksLine}</p>

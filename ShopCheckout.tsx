@@ -40,11 +40,14 @@ export const ShopCheckout: React.FC<{ option: BuyOption; onClose: () => void }> 
   const actionsRef = useRef<StripeCheckoutLoadActionsSuccess | null>(null);
   const formAddressRef = useRef(''); // what the address form holds right now, '' while incomplete
   const timerRef = useRef<number | undefined>(undefined);
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve()); // address saves run one at a time
+  const retryRef = useRef<() => void>(() => {});
+  const payingRef = useRef(false); // blocks a second payment from a double click
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [session, setSession] = useState<StripeCheckoutSession | null>(null);
   const [email, setEmail] = useState('');
-  const [addressError, setAddressError] = useState(false);
+  const [addressError, setAddressError] = useState<'' | 'refused' | 'failed'>('');
   const [addressSaved, setAddressSaved] = useState(false); // the form matches the address on the order
   const [payError, setPayError] = useState('');
 
@@ -58,6 +61,7 @@ export const ShopCheckout: React.FC<{ option: BuyOption; onClose: () => void }> 
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ item: option.item }),
+          signal: AbortSignal.timeout(15000),
         });
         if (!res.ok) throw new Error('create failed');
         const { clientSecret, publishableKey } = await res.json();
@@ -91,9 +95,13 @@ export const ShopCheckout: React.FC<{ option: BuyOption; onClose: () => void }> 
           // No paying until the new address is saved, or the order would ship to the old one.
           formAddressRef.current = key;
           setAddressSaved(false);
-          setAddressError(false);
+          setAddressError('');
           if (!key) return;
-          timerRef.current = window.setTimeout(() => updateShipping(value, key), 500);
+          const save = () => {
+            saveQueueRef.current = saveQueueRef.current.then(() => updateShipping(value, key));
+          };
+          retryRef.current = save;
+          timerRef.current = window.setTimeout(save, 500);
         });
 
         cleanup = () => {
@@ -118,41 +126,74 @@ export const ShopCheckout: React.FC<{ option: BuyOption; onClose: () => void }> 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Never throws, so one failed save can't block the ones queued after it.
   const updateShipping = async (value: unknown, key: string) => {
     const actions = actionsRef.current;
-    if (!actions) return;
-    setAddressError(false);
-    const result = await actions.runServerUpdate(async () => {
-      const res = await fetch(`${CHECKOUT_API}/calculate-shipping-options`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ checkout_session_id: actions.getSession().id, shipping_details: value }),
-      });
-      const body = await res.json();
-      if (body.type === 'error') throw new Error(body.message);
-      return body;
-    }).catch(() => ({ type: 'error' as const }));
-    if (result.type !== 'error') setSession(result.session);
+    if (!actions || formAddressRef.current !== key) return; // a newer address is already waiting
+    setAddressError('');
+    let saved = false;
+    let refused = false;
+    for (let attempt = 0; attempt < 2 && !saved && !refused; attempt++) {
+      try {
+        const result = await actions.runServerUpdate(async () => {
+          const res = await fetch(`${CHECKOUT_API}/calculate-shipping-options`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ checkout_session_id: actions.getSession().id, shipping_details: value }),
+          });
+          const body = await res.json();
+          if (body.type === 'error') {
+            refused = body.message === 'country_not_served';
+            throw new Error(body.message);
+          }
+          return body;
+        });
+        if (result.type === 'success') {
+          setSession(result.session);
+          saved = true;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
     if (formAddressRef.current !== key) return; // the address changed again meanwhile
-    if (result.type === 'error') setAddressError(true);
-    else setAddressSaved(true);
+    if (saved) setAddressSaved(true);
+    else setAddressError(refused ? 'refused' : 'failed');
   };
 
   const pay = async () => {
     const actions = actionsRef.current;
-    if (!actions) return;
+    if (!actions || payingRef.current) return;
+    payingRef.current = true;
     setPayError('');
     setPhase('paying');
-    const result = await actions.confirm({ email: email.trim(), redirect: 'if_required' });
-    if (result.type === 'success') {
-      setPhase('done');
-    } else {
+    try {
+      const result = await actions.confirm({ email: email.trim(), redirect: 'if_required' });
+      if (result.type === 'success') {
+        setPhase('done');
+        return;
+      }
       setPayError(result.error.message || SHOP_TEXT.checkoutErrorLabel);
-      setPhase('ready');
+    } catch (e) {
+      console.error(e);
+      setPayError(SHOP_TEXT.checkoutErrorLabel);
     }
+    payingRef.current = false;
+    setPhase('ready');
   };
 
+  // Browser Back from a payment page (Klarna, Cash App) can restore this page frozen mid-step.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) window.location.reload();
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
+
   const hasShipping = !!session?.shipping && addressSaved;
+  // Until the address is saved, leave out shipping left over from an earlier address.
+  const shownTotal = session ? (hasShipping ? session.total.total.amount : session.total.subtotal.amount) : '';
   const canPay = phase === 'ready' && hasShipping && /\S+@\S+\.\S+/.test(email.trim());
 
   if (phase === 'done') {
@@ -172,7 +213,8 @@ export const ShopCheckout: React.FC<{ option: BuyOption; onClose: () => void }> 
         </h3>
         <button
           onClick={onClose}
-          className="text-zinc-500 hover:text-white tracking-widest font-bold text-sm transition-colors"
+          disabled={phase === 'paying'}
+          className="text-zinc-500 hover:text-white tracking-widest font-bold text-sm transition-colors disabled:invisible"
         >
           [x] {SHOP_TEXT.closeLabel}
         </button>
@@ -181,7 +223,7 @@ export const ShopCheckout: React.FC<{ option: BuyOption; onClose: () => void }> 
       {phase === 'loading' && <p className="text-zinc-500 tracking-widest text-sm">{SHOP_TEXT.loadingLabel}</p>}
       {phase === 'error' && <p className="text-red-400 tracking-widest text-sm">{SHOP_TEXT.checkoutErrorLabel}</p>}
 
-      <div className={phase === 'loading' || phase === 'error' ? 'hidden' : 'flex flex-col gap-5'}>
+      <div className={phase === 'loading' || phase === 'error' ? 'hidden' : `flex flex-col gap-5 ${phase === 'paying' ? 'pointer-events-none' : ''}`}>
         <label className="flex flex-col gap-2">
           <span className="text-zinc-300 font-bold tracking-widest text-sm">{SHOP_TEXT.emailLabel}</span>
           <input
@@ -196,7 +238,12 @@ export const ShopCheckout: React.FC<{ option: BuyOption; onClose: () => void }> 
         <div className="flex flex-col gap-2">
           <span className="text-zinc-300 font-bold tracking-widest text-sm">{SHOP_TEXT.shippingAddressLabel}</span>
           <div ref={addressRef} />
-          {addressError && <p className="text-red-400 tracking-widest text-sm">{SHOP_TEXT.addressErrorLabel}</p>}
+          {addressError === 'refused' && <p className="text-red-400 tracking-widest text-sm">{SHOP_TEXT.addressErrorLabel}</p>}
+          {addressError === 'failed' && (
+            <button type="button" onClick={() => retryRef.current()} className="text-red-400 tracking-widest text-sm text-left underline">
+              {SHOP_TEXT.checkoutErrorLabel}
+            </button>
+          )}
         </div>
 
         <div className="flex flex-col gap-2">
@@ -211,7 +258,7 @@ export const ShopCheckout: React.FC<{ option: BuyOption; onClose: () => void }> 
               label={SHOP_TEXT.shippingCostLabel}
               value={hasShipping ? session.total.shippingRate.amount : SHOP_TEXT.shippingPendingLabel}
             />
-            <Row label={SHOP_TEXT.totalLabel} value={session.total.total.amount} strong />
+            <Row label={SHOP_TEXT.totalLabel} value={shownTotal} strong />
           </div>
         )}
 
@@ -222,23 +269,37 @@ export const ShopCheckout: React.FC<{ option: BuyOption; onClose: () => void }> 
           disabled={!canPay}
           className="w-full p-4 border-2 font-bold tracking-widest text-base md:text-lg transition-all duration-200 border-[#1fd47a] text-[#1fd47a] hover:bg-[#1fd47a] hover:text-black disabled:border-zinc-800 disabled:text-zinc-600 disabled:hover:bg-transparent disabled:cursor-not-allowed"
         >
-          {phase === 'paying' ? SHOP_TEXT.payingLabel : `${SHOP_TEXT.payButton} ${session ? session.total.total.amount : ''}`}
+          {phase === 'paying' ? SHOP_TEXT.payingLabel : `${SHOP_TEXT.payButton} ${shownTotal}`}
         </button>
       </div>
     </div>
   );
 };
 
-// Shown when Stripe sends the buyer back to /shop/?session_id=... after a redirect payment.
-export const useReturnedPayment = () => {
-  const [paid, setPaid] = useState(false);
+// Result of a payment that left the page (Klarna, Cash App...) and came back to /shop/?session_id=...
+export const useReturnedPayment = (): '' | 'paid' | 'failed' => {
+  const [status, setStatus] = useState<'' | 'paid' | 'failed'>('');
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('session_id');
     if (!id || !CHECKOUT_API) return;
-    fetch(`${CHECKOUT_API}/session-status?session_id=${encodeURIComponent(id)}`)
-      .then((r) => r.json())
-      .then((s) => setPaid(s.status === 'complete'))
-      .catch(() => {});
+    let cancelled = false;
+    (async () => {
+      for (let attempt = 0; attempt < 4 && !cancelled; attempt++) {
+        try {
+          const res = await fetch(`${CHECKOUT_API}/session-status?session_id=${encodeURIComponent(id)}`);
+          const s = await res.json();
+          if (s.status === 'complete') return !cancelled && setStatus('paid');
+          // "open" can mean the payment is still landing, so only call it failed on the last look.
+          if (attempt === 3 && s.status) return !cancelled && setStatus('failed');
+        } catch (e) {
+          console.error(e);
+        }
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
-  return paid;
+  return status;
 };
