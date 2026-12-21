@@ -155,7 +155,7 @@ const ShopPage: React.FC = () => {
               <li key={i}>&gt; {line}</li>
             ))}
           </ul>
-          {SHOP_TEXT.contactLine && <p className="mt-4 text-zinc-500 text-sm tracking-widest">{SHOP_TEXT.contactLine}</p>}
+          {SHOP_TEXT.contactLine && <p className="mt-4 text-zinc-500 text-sm tracking-widest">{SHOP_TEXT.contactLine}{' '}<a href={`mailto:${SHOP_TEXT.contactEmail}`} className="text-zinc-300 underline hover:text-white break-words">{SHOP_TEXT.contactEmail}</a></p>}
         </div>
 
         <a

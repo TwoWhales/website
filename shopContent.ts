@@ -35,7 +35,8 @@ export const SHOP_TEXT = {
     'Everywhere else: $11.99 (no EU or UK orders at the moment)',
     'This is a pre-order, it will ship in 2-4 weeks.',
   ],
-  contactLine: '',
+  contactLine: 'Questions?',
+  contactEmail: 'goblingrafix@gmail.com',
   backLink: 'Back to home',
 
   // On-page checkout
