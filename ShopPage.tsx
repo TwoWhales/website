@@ -1,7 +1,7 @@
-import React, { Suspense, Component, ReactNode, useState } from 'react';
+import React, { Suspense, Component, ReactNode, useEffect, useRef, useState } from 'react';
 import { Masthead3D } from './components/Masthead3D';
 import { PRODUCTS, SHOP_TEXT, ShopProduct, BuyOption, CHECKOUT_API } from './shopContent';
-import { ShopCheckout, useReturnedPayment } from './ShopCheckout';
+import { ShopCheckout, prepareCheckout, useReturnedPayment } from './ShopCheckout';
 
 // Same safety net as the home page: if WebGL fails, the shop still works.
 class ErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { hasError: boolean }> {
@@ -60,6 +60,19 @@ const BuyButton: React.FC<{ option: BuyOption; soldOut?: boolean; onBuy: () => v
 
 const ProductCard: React.FC<{ product: ShopProduct }> = ({ product }) => {
   const [buying, setBuying] = useState<BuyOption | null>(null);
+  const buttonsRef = useRef<HTMLDivElement>(null);
+
+  // Get the checkout ready once the buy buttons are on screen, so it opens fast.
+  useEffect(() => {
+    if (buying || product.soldOut || !buttonsRef.current) return;
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      seen.disconnect();
+      product.options.forEach((o) => prepareCheckout(o.item));
+    });
+    seen.observe(buttonsRef.current);
+    return () => seen.disconnect();
+  }, [buying, product]);
   return (
   <div className="group relative w-full bg-black/50 border-2 border-zinc-800 hover:border-white transition-all duration-300 backdrop-blur-sm">
     {/* Image frame */}
@@ -94,7 +107,7 @@ const ProductCard: React.FC<{ product: ShopProduct }> = ({ product }) => {
           </>
         )}
       </p>
-      <div className="mt-2 flex flex-col gap-3">
+      <div ref={buttonsRef} className="mt-2 flex flex-col gap-3">
         {buying ? (
           <ShopCheckout key={buying.label} option={buying} onClose={() => setBuying(null)} />
         ) : (

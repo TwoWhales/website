@@ -25,6 +25,54 @@ const APPEARANCE = {
   },
 };
 
+// Opening an order with Stripe takes over a second, so the page starts it as soon as
+// the buy buttons are on screen and the checkout picks up the result.
+const startCheckout = async (item: BuyOption['item']) => {
+  const res = await fetch(`${CHECKOUT_API}/create-checkout-session`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ item }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw new Error('create failed');
+  const { clientSecret, publishableKey } = await res.json();
+  const stripe = await loadStripe(publishableKey);
+  if (!stripe) throw new Error('Stripe did not load');
+  const checkout = stripe.initCheckoutElementsSdk({
+    clientSecret,
+    elementsOptions: { appearance: APPEARANCE },
+  });
+  const loaded = await checkout.loadActions();
+  if (loaded.type !== 'success') throw new Error(loaded.error.message);
+  return { checkout, loaded };
+};
+
+const MAX_AGE = 30 * 60 * 1000; // start over rather than use an order opened long ago
+const started = new Map<BuyOption['item'], { at: number; checkout: ReturnType<typeof startCheckout> }>();
+
+export const prepareCheckout = (item: BuyOption['item']) => {
+  if (!CHECKOUT_API || !item) return;
+  const ready = started.get(item);
+  if (ready && Date.now() - ready.at < MAX_AGE) return;
+  const checkout = startCheckout(item);
+  started.set(item, { at: Date.now(), checkout });
+  checkout.catch(() => started.get(item)?.checkout === checkout && started.delete(item));
+};
+
+// Each prepared order is used once, so closing and reopening always gets a fresh one.
+const takeCheckout = async (item: BuyOption['item']) => {
+  const ready = started.get(item);
+  started.delete(item);
+  if (ready && Date.now() - ready.at < MAX_AGE) {
+    try {
+      return await ready.checkout;
+    } catch (e) {
+      console.error(e); // preparing failed: try once more now
+    }
+  }
+  return startCheckout(item);
+};
+
 type Phase = 'loading' | 'ready' | 'paying' | 'done' | 'error';
 
 const Row: React.FC<{ label: string; value: string; strong?: boolean }> = ({ label, value, strong }) => (
@@ -57,27 +105,9 @@ export const ShopCheckout: React.FC<{ option: BuyOption; onClose: () => void }> 
 
     (async () => {
       try {
-        const res = await fetch(`${CHECKOUT_API}/create-checkout-session`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ item: option.item }),
-          signal: AbortSignal.timeout(15000),
-        });
-        if (!res.ok) throw new Error('create failed');
-        const { clientSecret, publishableKey } = await res.json();
-
-        const stripe = await loadStripe(publishableKey);
-        if (!stripe || cancelled) return;
-
-        const checkout = stripe.initCheckoutElementsSdk({
-          clientSecret,
-          elementsOptions: { appearance: APPEARANCE },
-        });
-        checkout.on('change', (s) => !cancelled && setSession(s));
-
-        const loaded = await checkout.loadActions();
-        if (loaded.type !== 'success') throw new Error(loaded.error.message);
+        const { checkout, loaded } = await takeCheckout(option.item);
         if (cancelled) return;
+        checkout.on('change', (s) => !cancelled && setSession(s));
         actionsRef.current = loaded.actions;
         setSession(loaded.actions.getSession());
 

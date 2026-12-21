@@ -60,6 +60,7 @@ export default {
       'Access-Control-Allow-Origin': allowed.includes(origin) ? origin : allowed[0],
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Max-Age': '7200',
       Vary: 'Origin',
     };
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
@@ -166,11 +167,11 @@ async function readKeys(env) {
     if (v && typeof v.get === 'function') return v.get().catch(() => undefined);
     return undefined;
   };
-  return {
-    ...env,
-    STRIPE_SECRET_KEY: await read(env.STRIPE_SECRET_KEY),
-    STRIPE_PUBLISHABLE_KEY: await read(env.STRIPE_PUBLISHABLE_KEY),
-  };
+  const [STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY] = await Promise.all([
+    read(env.STRIPE_SECRET_KEY),
+    read(env.STRIPE_PUBLISHABLE_KEY),
+  ]);
+  return { ...env, STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY };
 }
 
 async function stripe(env, method, path, params) {
