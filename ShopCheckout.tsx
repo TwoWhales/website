@@ -44,7 +44,7 @@ const startCheckout = async (item: BuyOption['item']) => {
   });
   const loaded = await checkout.loadActions();
   if (loaded.type !== 'success') throw new Error(loaded.error.message);
-  return { checkout, loaded };
+  return { stripe, checkout, loaded };
 };
 
 const MAX_AGE = 30 * 60 * 1000; // start over rather than use an order opened long ago
@@ -105,13 +105,18 @@ export const ShopCheckout: React.FC<{ option: BuyOption; onClose: () => void }> 
 
     (async () => {
       try {
-        const { checkout, loaded } = await takeCheckout(option.item);
+        const { stripe, checkout, loaded } = await takeCheckout(option.item);
         if (cancelled) return;
         checkout.on('change', (s) => !cancelled && setSession(s));
         actionsRef.current = loaded.actions;
         setSession(loaded.actions.getSession());
 
-        const addressEl = checkout.createShippingAddressElement();
+        // A standalone address form, not the checkout's own: with update_shipping_details
+        // set to server_only, Stripe refuses confirm() while the checkout's address form
+        // is on the page. The address reaches the order through the Worker instead.
+        const addressEl = stripe
+          .elements({ appearance: APPEARANCE })
+          .create('address', { mode: 'shipping' });
         const paymentEl = checkout.createPaymentElement();
         addressEl.mount(addressRef.current!);
         paymentEl.mount(paymentRef.current!);
