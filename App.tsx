@@ -114,6 +114,27 @@ const App: React.FC = () => {
 
         {/* 2. STACKED LONG BAR LINKS */}
         <div className="flex flex-col w-full gap-4 mb-16">
+          {/* Shop link: same tab, same bar style as the social links */}
+          <a
+            href="./shop/"
+            className="group relative flex items-center justify-between w-full p-4 md:p-6 bg-black/50 hover:bg-zinc-900 border-2 border-zinc-800 hover:border-white transition-all duration-300 backdrop-blur-sm"
+            aria-label="Shop"
+          >
+            <div className="flex items-center gap-6">
+              <div className="text-3xl text-zinc-400 group-hover:text-white transition-colors duration-200">
+                <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square"><path d="M4 7h16l-1.5 13h-13z" /><path d="M9 7V5a3 3 0 0 1 6 0v2" /></svg>
+              </div>
+              <span className="text-xl md:text-2xl font-bold tracking-widest text-zinc-300 group-hover:text-white transition-colors">
+                SHOP
+              </span>
+            </div>
+            <div className="text-zinc-600 group-hover:text-white transition-colors transform group-hover:translate-x-1 duration-200 font-bold">
+              &gt;&gt;
+            </div>
+            <div className="absolute top-0 left-0 w-2 h-2 border-t-2 border-l-2 border-transparent group-hover:border-white transition-all duration-300" />
+            <div className="absolute bottom-0 right-0 w-2 h-2 border-b-2 border-r-2 border-transparent group-hover:border-white transition-all duration-300" />
+          </a>
+
           {SOCIAL_LINKS.map((link) => (
             <a
               key={link.name}
