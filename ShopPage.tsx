@@ -100,6 +100,7 @@ const ProductCard: React.FC<{ product: ShopProduct }> = ({ product }) => {
         {product.credit && (
           <>
             <br />
+            <br />
             {product.credit.text}{' '}
             <a href={product.credit.url} target="_blank" rel="noopener noreferrer" className="text-zinc-300 underline hover:text-white break-words">
               {product.credit.linkText}

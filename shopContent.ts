@@ -32,7 +32,7 @@ export const SHOP_TEXT = {
   shippingHeading: 'Shipping',
   shippingLines: [
     'US: $3.99',
-    'Everywhere else: $11.99 (no EU or UK orders at the moment)',
+    'Everywhere else: $11.99 (no EU or UK orders at the moment, sorry the tax and customs situation is too much right now 🥺)',
     'This is a pre-order, it will ship in 2-4 weeks.',
   ],
   contactLine: 'Questions?',
