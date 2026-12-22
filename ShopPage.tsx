@@ -142,6 +142,13 @@ const ShopPage: React.FC = () => {
       </ErrorBoundary>
 
       <main className="flex-grow flex flex-col items-center px-4 pb-12 pt-0 max-w-2xl mx-auto w-full">
+        <a
+          href="../"
+          className="self-start mb-6 text-zinc-500 hover:text-white tracking-widest font-bold text-sm transition-colors"
+        >
+          &lt;&lt; {SHOP_TEXT.backLink}
+        </a>
+
         <div className="mb-8 text-center max-w-lg">
           <h1 className="text-2xl md:text-3xl font-bold tracking-widest mb-3">{SHOP_TEXT.heading}</h1>
           {SHOP_TEXT.intro && <p className="text-zinc-400 text-sm md:text-base leading-relaxed tracking-widest">{SHOP_TEXT.intro}</p>}
