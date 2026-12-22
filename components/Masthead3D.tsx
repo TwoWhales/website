@@ -239,7 +239,6 @@ export const Masthead3D: React.FC = () => {
       ref={containerRef}
       className="w-full max-w-3xl mx-auto h-[110px] md:h-[170px] relative overflow-hidden bg-transparent cursor-pointer"
       onClick={handlePermission}
-      title="Move to tilt - tap for a pulse"
     >
       <Canvas
         dpr={[1, 2]}
